@@ -1,13 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { AppHeader } from "@/components/AppHeader";
-import { AppToaster } from "@/components/AppToaster";
-import { SessionProvider } from "@/components/SessionProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "GitKolay — GitHub'ı kolayca kullanın",
+  title: "GitKolay — GitHub'dan kolayca indirin",
   description:
-    "GitHub depolarınızı görüntüleyin, dosyaları tarayıcıda düzenleyin ve yeni depo oluşturun. Terminal gerekmez.",
+    "GitHub'daki programları bulun ve cihazınıza uygun dosyayı tek tıkla indirin.",
 };
 
 export const viewport: Viewport = {
@@ -23,21 +21,18 @@ export default function RootLayout({
   return (
     <html lang="tr">
       <body className="bg-page font-sans text-ink antialiased">
-        <SessionProvider>
-          <div id="app-shell" className="flex min-h-screen flex-col">
-            <AppHeader />
-            <div className="flex-1">{children}</div>
-            <footer className="border-t border-line">
-              <div className="mx-auto flex max-w-wide flex-col gap-2 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-                <p>GitKolay — GitHub için sade bir arayüz.</p>
-                <p>
-                  Verileriniz tarayıcınızdan doğrudan GitHub&apos;a gider.
-                </p>
-              </div>
-            </footer>
-          </div>
-          <AppToaster />
-        </SessionProvider>
+        <div className="flex min-h-screen flex-col">
+          <AppHeader />
+          <div className="flex-1">{children}</div>
+          <footer className="border-t border-line">
+            <div className="mx-auto max-w-content px-4 py-6 text-sm text-muted sm:px-6 lg:px-8">
+              <p>
+                Dosyalar doğrudan GitHub&apos;dan iner. GitKolay, GitHub&apos;ın
+                resmî sitesi değildir.
+              </p>
+            </div>
+          </footer>
+        </div>
       </body>
     </html>
   );

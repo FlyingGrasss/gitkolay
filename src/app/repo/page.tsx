@@ -1,11 +1,10 @@
 import { Suspense } from "react";
-import { RepoPageClient } from "@/components/repo/RepoPageClient";
-import { RepoPageSkeleton } from "@/components/repo/RepoBrowser";
+import { RepoPage, RepoPageSkeleton } from "@/components/RepoPage";
 
-export default function RepoPage() {
+export default function Page() {
   return (
     <Suspense fallback={<RepoPageSkeleton />}>
-      <RepoPageClient />
+      <RepoPage />
     </Suspense>
   );
 }

@@ -25,9 +25,75 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Keep native scrollbars visible for long file trees and editors. */
-textarea,
-.file-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #a1a1aa #f7f7f8;
+/* Project descriptions arrive as HTML from GitHub, so they are styled by tag. */
+.readme {
+  @apply break-words text-base leading-7 text-ink;
+}
+
+.readme :is(h1, h2, h3, h4, h5, h6) {
+  @apply mb-3 mt-8 scroll-mt-20 font-semibold leading-snug;
+}
+
+.readme h1 {
+  @apply text-2xl;
+}
+
+.readme h2 {
+  @apply text-xl;
+}
+
+.readme h3 {
+  @apply text-lg;
+}
+
+.readme :is(p, ul, ol, pre, table, blockquote, details) {
+  @apply my-4;
+}
+
+.readme ul {
+  @apply list-disc pl-6;
+}
+
+.readme ol {
+  @apply list-decimal pl-6;
+}
+
+.readme a {
+  @apply rounded text-focus underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus;
+}
+
+.readme :is(img, video) {
+  @apply inline-block h-auto max-w-full;
+}
+
+.readme code {
+  @apply rounded bg-subtle px-1 py-0.5 font-mono text-sm;
+}
+
+.readme pre {
+  @apply overflow-x-auto rounded-field border border-line bg-subtle p-4 text-sm leading-6;
+}
+
+.readme pre code {
+  @apply bg-transparent p-0;
+}
+
+.readme blockquote {
+  @apply border-l-4 border-line pl-4 text-muted;
+}
+
+.readme table {
+  @apply block max-w-full overflow-x-auto text-sm;
+}
+
+.readme :is(th, td) {
+  @apply border border-line px-3 py-2 text-left;
+}
+
+.readme hr {
+  @apply my-8 border-line;
+}
+
+.readme svg {
+  @apply inline-block max-w-full;
 }

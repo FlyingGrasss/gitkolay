@@ -21,6 +21,32 @@ const DIVISIONS: Array<{
   { amount: Number.POSITIVE_INFINITY, unit: "years" },
 ];
 
+const countFormatter = new Intl.NumberFormat("tr-TR", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+const sizeFormatter = new Intl.NumberFormat("tr-TR", {
+  maximumFractionDigits: 1,
+});
+
+export function formatCount(value: number): string {
+  return countFormatter.format(value);
+}
+
+export function formatSize(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let unit = 0;
+
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+
+  return `${sizeFormatter.format(value)} ${units[unit]}`;
+}
+
 export function formatUpdatedAt(value: string): string {
   const date = new Date(value);
 

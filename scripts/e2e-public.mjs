@@ -204,6 +204,39 @@ await step("a new search keeps keyboard focus", async () => {
   }
 });
 
+await step("the tab title follows the project", async () => {
+  const titled = (text) =>
+    page.waitForFunction((expected) => document.title === expected, text);
+  const project = "obs-studio indir — GitKolay";
+  await search("obs studio");
+  await page.locator('a[href*="repo=obs-studio"]').first().click();
+  await titled(project);
+  await page.waitForTimeout(1000);
+  await titled(project);
+  await page.getByRole("link", { name: "Yeni arama" }).click();
+  await titled("GitKolay — GitHub'dan kolayca indirin");
+});
+
+await step("link previews have text and an image", async () => {
+  await page.goto(base);
+  const meta = (key) =>
+    page.locator(`meta[property="${key}"], meta[name="${key}"]`).first().getAttribute("content");
+  out.preview = {
+    title: await meta("og:title"),
+    description: await meta("og:description"),
+    image: await meta("og:image"),
+    card: await meta("twitter:card"),
+  };
+  const image = await page.request.get(base + new URL(out.preview.image).pathname);
+  if (!image.ok() || !image.headers()["content-type"].startsWith("image/png")) {
+    throw new Error(`preview image: ${image.status()}`);
+  }
+  for (const path of ["/robots.txt", "/sitemap.xml"]) {
+    const file = await page.request.get(base + path);
+    if (!file.ok()) throw new Error(`${path}: ${file.status()}`);
+  }
+});
+
 await step("unknown project shows an error", async () => {
   await page.goto(`${base}/repo?owner=octocat&repo=yok-boyle-bir-proje`);
   await page.getByText("Bu proje bulunamadı", { exact: false }).waitFor();

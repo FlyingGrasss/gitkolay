@@ -116,6 +116,11 @@ function Project({ owner, repo }: { owner: string; repo: string }) {
   const [state, retry] = useLoad(load);
   const [downloadsSettled, setDownloadsSettled] = useState(false);
   const handleSettled = useCallback(() => setDownloadsSettled(true), []);
+  const name = state.status === "ready" ? state.data.name : null;
+
+  useEffect(() => {
+    if (name) document.title = `${name} indir — GitKolay`;
+  }, [name]);
 
   if (state.status === "loading") {
     return <RepoPageSkeleton />;

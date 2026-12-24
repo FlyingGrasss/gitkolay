@@ -2,10 +2,25 @@ import type { Metadata, Viewport } from "next";
 import { AppHeader } from "@/components/AppHeader";
 import "./globals.css";
 
+const title = "GitKolay — GitHub'dan kolayca indirin";
+const description =
+  "GitHub'daki programları bulun ve cihazınıza uygun dosyayı tek tıkla indirin. Hesap gerekmez.";
+
 export const metadata: Metadata = {
-  title: "GitKolay — GitHub'dan kolayca indirin",
-  description:
-    "GitHub'daki programları bulun ve cihazınıza uygun dosyayı tek tıkla indirin.",
+  metadataBase: new URL("https://gitkolay.vercel.app"),
+  applicationName: "GitKolay",
+  title: { default: title, template: "%s — GitKolay" },
+  description,
+  openGraph: {
+    type: "website",
+    siteName: "GitKolay",
+    locale: "tr_TR",
+    title,
+    description,
+  },
+  twitter: { card: "summary_large_image", title, description },
+  appleWebApp: { title: "GitKolay" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

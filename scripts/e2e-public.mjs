@@ -68,7 +68,9 @@ await page.route("https://api.github.com/**", async (route) => {
 
   if (limited) return reply(403, { message: "API rate limit exceeded" });
   if (url.pathname === "/search/repositories") {
-    const query = url.searchParams.get("q");
+    const sent = url.searchParams.get("q");
+    if (!sent.endsWith(" fork:true")) out.errors.push(`forks hidden: ${sent}`);
+    const query = sent.replace(" fork:true", "");
     return reply(200, {
       items: [query === "obs studio" ? repo("obsproject", "obs-studio") : repo(query, query)],
     });
@@ -217,5 +219,6 @@ await step("phone width does not overflow", async () => {
   if (overflow > 0) throw new Error(`page is ${overflow}px too wide`);
 });
 
+if (out.errors.length > 0) process.exitCode = 1;
 console.log(JSON.stringify(out, null, 2));
 await browser.close();

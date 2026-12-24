@@ -129,8 +129,12 @@ function trimRelease(release: GitHubRelease): GitHubRelease {
 }
 
 export function searchRepos(query: string): Promise<GitHubRepo[]> {
-  return cached(`search:${query}`, async () => {
-    const params = new URLSearchParams({ q: query, per_page: "24" });
+  // GitHub hides forks by default, but some popular programs are forks
+  // (cagritaskn/GoodbyeDPI-Turkey). The order stays GitHub's own best match.
+  const q = `${query} fork:true`;
+
+  return cached(`search:${q}`, async () => {
+    const params = new URLSearchParams({ q, per_page: "24" });
     const result = await requestJson<{ items: GitHubRepo[] }>(
       `/search/repositories?${params.toString()}`,
     );

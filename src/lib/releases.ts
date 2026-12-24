@@ -1,4 +1,49 @@
-import type { GitHubReleaseAsset } from "./types";
+import type { GitHubRelease, GitHubReleaseAsset } from "./types";
+
+function parseTag(tag: string): { prefix: string; version: number[] } | null {
+  const match = /\d+(?:\.\d+)*/.exec(tag);
+  return match
+    ? {
+        prefix: tag.slice(0, match.index).replace(/v$/i, ""),
+        version: match[0].split(".").map(Number),
+      }
+    : null;
+}
+
+function isOlder(a: number[], b: number[]): boolean {
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const difference = (a[index] ?? 0) - (b[index] ?? 0);
+    if (difference !== 0) return difference < 0;
+  }
+  return false;
+}
+
+/**
+ * The newest stable release, or undefined when the list does not make it clear.
+ * `complete` says whether the list holds every release of the project.
+ */
+export function findLatest(
+  releases: GitHubRelease[],
+  complete: boolean,
+): GitHubRelease | null | undefined {
+  const stable = releases.filter((release) => !release.prerelease);
+  if (stable.length === 0) return complete ? (releases[0] ?? null) : undefined;
+  if (stable.length === 1 && complete) return stable[0];
+
+  const newest = parseTag(stable[0].tag_name);
+  const clear =
+    newest !== null &&
+    stable.every((release) => {
+      const other = parseTag(release.tag_name);
+      return (
+        other !== null &&
+        other.prefix === newest.prefix &&
+        !isOlder(newest.version, other.version)
+      );
+    });
+
+  return clear ? stable[0] : undefined;
+}
 
 export type Platform = "windows" | "mac" | "linux" | "android" | "other";
 type Arch = "x64" | "x86" | "arm64" | "arm" | "universal" | null;

@@ -15,7 +15,7 @@ GitKolay yalnızca görüntüleme ve indirme içindir. Commit, dal (branch), iss
 
 Uygulama tamamen tarayıcıda çalışır; sunucu veya veritabanı yoktur. İstekler doğrudan `api.github.com` adresine gider.
 
-GitHub, hesapsız isteklere IP adresi başına sınır koyar: saatte 60 istek ve dakikada 10 arama. Bir proje sayfası 4 istek kullanır; yanıtlar 5 dakika bellekte tutulur.
+GitHub, hesapsız isteklere IP adresi başına sınır koyar: saatte 60 istek ve dakikada 10 arama. Aramadan açılan bir proje genellikle 1 istek, sayfanın altındaki açıklama 1 istek daha kullanır. Yanıtlar ziyaretçinin tarayıcısında saklanır ve 1 saat boyunca yeniden istenmez. Sınır dolarsa varsa eski yanıt, yoksa doğrudan GitHub bağlantısı gösterilir.
 
 ## Geliştirme
 
@@ -30,7 +30,7 @@ pnpm lint
 pnpm build       # Statik üretim (out/ klasörü)
 ```
 
-Tarayıcı testi, çalışan bir sunucu ister:
+Tarayıcı testi, çalışan bir sunucu ister. GitHub yanıtları testte taklit edilir, istek sınırını harcamaz:
 
 ```bash
 pnpm dev --port 3103

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { getErrorMessage } from "@/lib/github";
+import { GitHubApiError, getErrorMessage } from "@/lib/github";
 
 export type LoadState<T> =
   | { status: "loading" }
   | { status: "ready"; data: T }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string; notFound: boolean };
 
 /** Runs a memoized loader and ignores answers that arrive after it changed. */
 export function useLoad<T>(load: () => Promise<T>): [LoadState<T>, () => void] {
@@ -20,7 +20,12 @@ export function useLoad<T>(load: () => Promise<T>): [LoadState<T>, () => void] {
         if (current) setState({ status: "ready", data });
       },
       (error: unknown) => {
-        if (current) setState({ status: "error", message: getErrorMessage(error) });
+        if (!current) return;
+        setState({
+          status: "error",
+          message: getErrorMessage(error),
+          notFound: error instanceof GitHubApiError && error.status === 404,
+        });
       },
     );
 

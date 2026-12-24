@@ -10,8 +10,79 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const out = { steps: [], errors: [] };
 page.on("pageerror", (error) => out.errors.push(String(error)));
 
+// GitHub's API is faked so that testing never uses up the real request limit.
+const repo = (owner, name) => ({
+  id: name.length,
+  name,
+  full_name: `${owner}/${name}`,
+  owner: { login: owner, avatar_url: `${base}/icon.svg` },
+  description: `${name} test description`,
+  homepage: null,
+  updated_at: "2026-12-01T00:00:00Z",
+  html_url: `https://github.com/${owner}/${name}`,
+  stargazers_count: 1234,
+});
+const release = (version, id) => ({
+  id,
+  name: `OBS Studio ${version}`,
+  tag_name: version,
+  html_url: "",
+  prerelease: /beta/.test(version),
+  published_at: "2026-11-22T00:00:00Z",
+  created_at: "2026-11-22T00:00:00Z",
+  assets: ["Windows-x64-Installer.exe", "macOS-Apple.dmg", "macOS-Intel.dmg"].map(
+    (suffix, index) => ({
+      id: id * 10 + index,
+      name: `OBS-Studio-${version}-${suffix}`,
+      size: 193776845,
+      browser_download_url: `https://github.com/obsproject/obs-studio/releases/download/${version}/OBS-Studio-${version}-${suffix}`,
+    }),
+  ),
+});
+const releases = ["33.1.0-beta1", "33.0.3", "33.0.2", "33.0.1", "33.0.0", "32.1.0", "32.0.4", "32.0.3", "32.0.2", "32.0.1"].map(release);
+const answers = {
+  "/repos/obsproject/obs-studio": repo("obsproject", "obs-studio"),
+  "/repos/obsproject/obs-studio/releases": releases,
+  "/repos/octocat/Hello-World": repo("octocat", "Hello-World"),
+  "/repos/octocat/Hello-World/releases": [],
+};
+
+let calls = [];
+let limited = false;
+await page.route("https://api.github.com/**", async (route) => {
+  const url = new URL(route.request().url());
+  if (route.request().method() !== "OPTIONS") calls.push(url.pathname);
+
+  const reply = (status, body) =>
+    route.fulfill({
+      status,
+      body: typeof body === "string" ? body : JSON.stringify(body),
+      headers: {
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "*",
+        "access-control-expose-headers": "*",
+        "x-ratelimit-remaining": limited ? "0" : "50",
+        "x-ratelimit-reset": "1798135800",
+      },
+    });
+
+  if (limited) return reply(403, { message: "API rate limit exceeded" });
+  if (url.pathname === "/search/repositories") {
+    const query = url.searchParams.get("q");
+    return reply(200, {
+      items: [query === "obs studio" ? repo("obsproject", "obs-studio") : repo(query, query)],
+    });
+  }
+  if (url.pathname.endsWith("/readme")) {
+    return reply(200, '<div id="readme" data-path="README.md"><h1>About</h1><p>Text</p></div>');
+  }
+  const answer = answers[url.pathname];
+  return answer ? reply(200, answer) : reply(404, { message: "Not Found" });
+});
+
 const step = async (name, fn) => {
   try {
+    calls = [];
     await fn();
     if (shots) await page.screenshot({ path: `${shots}/${out.steps.length}.png` });
     out.steps.push({ name, ok: true });
@@ -26,6 +97,12 @@ const search = async (text) => {
   await page.getByLabel(/Program adı/).fill(text);
   await page.getByRole("button", { name: "Ara", exact: true }).click();
 };
+const expectCalls = (...expected) => {
+  if (calls.join() !== expected.join()) {
+    throw new Error(`expected requests [${expected}], got [${calls}]`);
+  }
+};
+const windowsLink = page.getByRole("link", { name: "Windows için indir" });
 
 const noDeveloperUi = async () => {
   const text = await page.locator("header, main > :not(section), footer").allInnerTexts();
@@ -39,30 +116,25 @@ await step("home has no token screen", async () => {
   await noDeveloperUi();
 });
 
-await step("search by name, open project", async () => {
+await step("a project opened from search costs one request", async () => {
   await search("obs studio");
   await page.locator('a[href*="repo=obs-studio"]').first().click();
-  await page.waitForURL(/\/repo\?/);
   await page.getByRole("heading", { level: 1, name: "obs-studio" }).waitFor();
-});
-
-await step("Windows visitor gets a Windows download", async () => {
-  const link = page.getByRole("link", { name: "Windows için indir" });
-  await link.waitFor();
-  out.download = await link.getAttribute("href");
-  if (!/^https:\/\/github\.com\/obsproject\/obs-studio\/releases\/download\/.+\.(exe|msi|zip)$/i.test(out.download)) {
-    throw new Error(`unexpected download: ${out.download}`);
-  }
-  await page.locator(".readme").waitFor();
+  await windowsLink.waitFor();
+  await page.waitForTimeout(500);
+  expectCalls("/search/repositories", "/repos/obsproject/obs-studio/releases");
   await noDeveloperUi();
 });
 
 await step("the download button really downloads", async () => {
+  out.download = await windowsLink.getAttribute("href");
+  if (!out.download.endsWith("/33.0.3/OBS-Studio-33.0.3-Windows-x64-Installer.exe")) {
+    throw new Error(`unexpected download: ${out.download}`);
+  }
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 30000 }),
-    page.getByRole("link", { name: "Windows için indir" }).click(),
+    windowsLink.click(),
   ]);
-  out.downloadedAs = download.suggestedFilename();
   await download.cancel();
 });
 
@@ -70,6 +142,41 @@ await step("other files open", async () => {
   await page.getByText("Diğer cihazlar ve dosyalar").click();
   await page.getByRole("heading", { name: "Mac", exact: true }).first().waitFor();
 });
+
+await step("the description loads on scroll", async () => {
+  await page.locator("footer").scrollIntoViewIfNeeded();
+  await page.locator(".readme").waitFor();
+  expectCalls("/repos/obsproject/obs-studio/readme");
+});
+
+await step("reopening a project costs nothing", async () => {
+  await page.reload();
+  await windowsLink.waitFor();
+  await page.waitForTimeout(500);
+  expectCalls();
+});
+
+await step("an old answer is used when the limit is reached", async () => {
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) {
+      const entry = JSON.parse(localStorage.getItem(key));
+      localStorage.setItem(key, JSON.stringify({ ...entry, time: 0 }));
+    }
+  });
+  limited = true;
+  await page.reload();
+  await windowsLink.waitFor();
+  if (calls.length === 0) throw new Error("did not ask GitHub again");
+});
+
+await step("a new project at the limit links to GitHub", async () => {
+  await page.goto(`${base}/repo?owner=videolan&repo=vlc`);
+  const href = await page
+    .getByRole("link", { name: "Beklemeden GitHub'dan indir" })
+    .getAttribute("href");
+  if (href !== "https://github.com/videolan/vlc/releases") throw new Error(href);
+});
+limited = false;
 
 await step("pasted link opens a project without releases", async () => {
   await search("https://github.com/octocat/Hello-World");
@@ -103,7 +210,7 @@ await step("unknown project shows an error", async () => {
 await step("phone width does not overflow", async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${base}/repo?owner=obsproject&repo=obs-studio`);
-  await page.locator(".readme").waitFor();
+  await windowsLink.waitFor();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );

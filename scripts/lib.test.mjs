@@ -4,6 +4,7 @@ import { isValidRepo, parseSearchInput } from "../src/lib/links.ts";
 import {
   detectAssetPlatform,
   detectVisitorPlatform,
+  findLatest,
   isTechnicalFile,
   pickAsset,
 } from "../src/lib/releases.ts";
@@ -36,6 +37,22 @@ test("project addresses cannot reach other API endpoints", () => {
   for (const [owner, repo] of [["..", "emojis"], ["octocat", ".."], ["", "x"], ["x", ""], ["a/b", "c"]]) {
     assert.equal(isValidRepo(owner, repo), false, `${owner}/${repo}`);
   }
+});
+
+test("latest release is read from the list only when it is clear", () => {
+  const list = (...tags) =>
+    tags.map((tag, id) => ({ id, tag_name: tag, prerelease: /beta|rc/.test(tag) }));
+  const latest = (tags, complete = false) => findLatest(list(...tags), complete)?.tag_name;
+
+  assert.equal(latest(["33.1.0-beta1", "33.0.3", "33.0.2"]), "33.0.3");
+  assert.equal(latest(["v1.10.0", "1.9.0"]), "v1.10.0");
+  assert.equal(latest(["v1.9.5", "v2.0.0"]), undefined, "patch to an old version");
+  assert.equal(latest(["cli-v2.0", "app-v1.0"]), undefined, "two products");
+  assert.equal(latest(["nightly", "v1.0"]), undefined, "no version number");
+  assert.equal(latest(["v2-beta", "v1-beta"]), undefined, "stable may be further back");
+  assert.equal(latest(["v2-beta", "v1-beta"], true), "v2-beta");
+  assert.equal(latest(["nightly"], true), "nightly");
+  assert.equal(findLatest([], true), null);
 });
 
 test("darwin files are Mac files, not Windows files", () => {

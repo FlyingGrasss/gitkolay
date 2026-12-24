@@ -160,10 +160,42 @@ function LatestRelease({
   );
 }
 
-export function Downloads({ owner, repo }: { owner: string; repo: string }) {
+export function GitHubReleasesLink({
+  owner,
+  repo,
+}: {
+  owner: string;
+  repo: string;
+}) {
+  return (
+    <a
+      href={`https://github.com/${owner}/${repo}/releases`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-medium text-ink underline underline-offset-4"
+    >
+      Beklemeden GitHub&apos;dan indir
+    </a>
+  );
+}
+
+export function Downloads({
+  owner,
+  repo,
+  onSettled,
+}: {
+  owner: string;
+  repo: string;
+  onSettled: () => void;
+}) {
   const load = useCallback(() => getReleases(owner, repo), [owner, repo]);
   const [state, retry] = useLoad(load);
   const [visitor, setVisitor] = useState<Platform | null>(null);
+  const settled = state.status !== "loading";
+
+  useEffect(() => {
+    if (settled) onSettled();
+  }, [settled, onSettled]);
 
   useEffect(() => {
     setVisitor(
@@ -184,7 +216,9 @@ export function Downloads({ owner, repo }: { owner: string; repo: string }) {
       {state.status === "loading" ? (
         <Skeleton className="h-56 w-full rounded-container" />
       ) : state.status === "error" ? (
-        <ErrorNotice message={state.message} onRetry={retry} />
+        <ErrorNotice message={state.message} onRetry={retry}>
+          <GitHubReleasesLink owner={owner} repo={repo} />
+        </ErrorNotice>
       ) : !state.data.latest ? (
         <EmptyState
           icon={<PackageOpen aria-hidden="true" className="h-8 w-8" />}

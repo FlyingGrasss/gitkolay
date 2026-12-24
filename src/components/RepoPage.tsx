@@ -3,8 +3,8 @@
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback } from "react";
-import { Downloads } from "@/components/Downloads";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Downloads, GitHubReleasesLink } from "@/components/Downloads";
 import { Alert } from "@/components/ui/Alert";
 import { buttonClasses } from "@/components/ui/Button";
 import { ErrorNotice } from "@/components/ui/ErrorNotice";
@@ -41,6 +41,37 @@ function BackLink() {
       <ArrowLeft aria-hidden="true" className="h-4 w-4" />
       Yeni arama
     </Link>
+  );
+}
+
+/** Spends the README request only when the visitor scrolls down to it. */
+function LazyReadme({
+  owner,
+  repo,
+  ready,
+}: {
+  owner: string;
+  repo: string;
+  ready: boolean;
+}) {
+  const marker = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!ready || !marker.current) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setVisible(true);
+    });
+    observer.observe(marker.current);
+
+    return () => observer.disconnect();
+  }, [ready]);
+
+  return visible ? (
+    <Readme owner={owner} repo={repo} />
+  ) : (
+    <div ref={marker} aria-hidden="true" className="mt-12 h-64" />
   );
 }
 
@@ -83,6 +114,8 @@ function Readme({ owner, repo }: { owner: string; repo: string }) {
 function Project({ owner, repo }: { owner: string; repo: string }) {
   const load = useCallback(() => getRepository(owner, repo), [owner, repo]);
   const [state, retry] = useLoad(load);
+  const [downloadsSettled, setDownloadsSettled] = useState(false);
+  const handleSettled = useCallback(() => setDownloadsSettled(true), []);
 
   if (state.status === "loading") {
     return <RepoPageSkeleton />;
@@ -97,7 +130,11 @@ function Project({ owner, repo }: { owner: string; repo: string }) {
             title="Proje açılamadı"
             message={state.message}
             onRetry={retry}
-          />
+          >
+            {state.notFound ? null : (
+              <GitHubReleasesLink owner={owner} repo={repo} />
+            )}
+          </ErrorNotice>
         </div>
       </main>
     );
@@ -159,8 +196,16 @@ function Project({ owner, repo }: { owner: string; repo: string }) {
         </a>
       </div>
 
-      <Downloads owner={project.owner.login} repo={project.name} />
-      <Readme owner={project.owner.login} repo={project.name} />
+      <Downloads
+        owner={project.owner.login}
+        repo={project.name}
+        onSettled={handleSettled}
+      />
+      <LazyReadme
+        owner={project.owner.login}
+        repo={project.name}
+        ready={downloadsSettled}
+      />
     </main>
   );
 }
